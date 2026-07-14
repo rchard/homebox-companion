@@ -366,7 +366,13 @@
 		<StepIndicator currentStep={1} />
 
 		<h2 class="mb-1 text-h2 text-neutral-100">Select Location</h2>
-		<p class="mb-6 text-body-sm text-neutral-400">Choose where your items will be stored</p>
+		<p class="mb-2 text-body-sm text-neutral-400">Choose where your items will be stored</p>
+		<a
+			href={resolve('/scan-locations')}
+			class="mb-6 inline-flex items-center gap-1 text-body-sm font-medium text-primary-400 hover:text-primary-300"
+		>
+			Missing a spot? Scan shelves to create locations &rarr;
+		</a>
 
 		{#if hasRecovery && recoverySummary && !locationStore.selected}
 			<RecoveryBanner
