@@ -1,7 +1,6 @@
 <script lang="ts">
 	/**
-	 * Step 1: stage photos in pan order (drag to reorder). Files stay
-	 * client-side in M2; the multipart upload path lands in M3.
+	 * Step 1: stage photos in pan order (drag to reorder).
 	 * OWNER: worker A (wizard).
 	 */
 	import type { StagedPhoto } from '$lib/types/scanLocations';
@@ -15,7 +14,13 @@
 
 	let input: HTMLInputElement;
 	let draggedId = $state<string | null>(null);
+	let totalSize = $derived(photos.reduce((sum, photo) => sum + photo.file.size, 0));
 	const ownedUrls = new Set<string>();
+
+	function formatSize(bytes: number): string {
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+		return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+	}
 
 	function renumber(items: StagedPhoto[]): StagedPhoto[] {
 		return items.map((photo, index) => ({ ...photo, order: index + 1 }));
@@ -24,7 +29,9 @@
 	function addFiles(event: Event) {
 		const target = event.currentTarget as HTMLInputElement;
 		const available = Math.max(0, maxPhotos - photos.length);
-		const files = Array.from(target.files ?? []).filter((file) => file.type.startsWith('image/'));
+		const files = Array.from(target.files ?? []).filter((file) =>
+			file.type.startsWith('image/') || /\.(?:heic|heif)$/i.test(file.name)
+		);
 		const additions = files.slice(0, available).map((file, index) => {
 			const previewUrl = URL.createObjectURL(file);
 			ownedUrls.add(previewUrl);
@@ -86,7 +93,7 @@
 	</button>
 
 	<p class="rounded-xl bg-neutral-800 px-3 py-2 text-caption text-neutral-300">
-		Photos, including iPhone HEIC files, are held locally in this milestone. Live multipart analysis arrives in M3.
+		HEIC, JPEG, and PNG are accepted. Photos stay on this device until you choose Analyze, then the server analyzes them and converts HEIC as needed.
 	</p>
 
 	{#if photos.length > 0}
@@ -105,7 +112,7 @@
 					<img class="h-16 w-16 shrink-0 rounded-lg object-cover" src={photo.previewUrl} alt={`Pan position ${index + 1}: ${photo.file.name}`} />
 					<div class="min-w-0 flex-1">
 						<p class="font-medium text-neutral-100">{index + 1}. <span class="break-all">{photo.file.name}</span></p>
-						<p class="text-caption text-neutral-400">{(photo.file.size / 1024 / 1024).toFixed(1)} MB</p>
+						<p class="text-caption text-neutral-400">{formatSize(photo.file.size)}</p>
 					</div>
 					<div class="flex shrink-0 gap-1">
 						<button type="button" class="min-h-touch min-w-touch rounded-lg text-neutral-300 hover:bg-neutral-800 disabled:text-neutral-600" aria-label={`Move ${photo.file.name} up`} disabled={index === 0} onclick={() => move(index, -1)}><ArrowUp class="mx-auto" size={18} /></button>
@@ -115,5 +122,11 @@
 				</li>
 			{/each}
 		</ol>
+		<p class="text-body-sm text-neutral-300">Total staged size: {formatSize(totalSize)}</p>
+		{#if totalSize > 30 * 1024 * 1024}
+			<p class="rounded-xl border border-warning-700 bg-warning-950/20 px-3 py-2 text-body-sm text-warning-300" role="status">
+				This upload is over 30 MB and may take longer to analyze.
+			</p>
+		{/if}
 	{/if}
 </section>

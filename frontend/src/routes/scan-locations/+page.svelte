@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import { scanLocations } from '$lib/api/scanLocations';
 	import { scanLocationsStore } from '$lib/stores/scanLocations.svelte';
@@ -44,9 +44,22 @@
 	let conflicts = $state<Conflict[]>([]);
 	let violations = $state<string[]>([]);
 	let busy = $state(false);
+	let analyzing = $state(false);
+	let fixtureExpanded = $state(false);
+	let analysisStatusIndex = $state(0);
+	let analysisError = $state<string[]>([]);
 	let restoring = $state(false);
 	let commitKey = $state<string | null>(null);
 	const stepLabels = ['Photos', 'Destination', 'Review', 'Plan', 'Done'];
+	const analysisStatuses = [
+		'Reading frames…',
+		'Reconciling units across overlapping photos…',
+		'Counting shelves…',
+	];
+	let analysisStatusTimer: ReturnType<typeof setInterval> | undefined;
+	let retryInputs = $state<{ rootName: string; parentEntityId: string | null; files: File[]; fixtureResponse?: string } | null>(null);
+
+	onDestroy(() => clearInterval(analysisStatusTimer));
 
 	onMount(async () => {
 		if (!scanLocationsStore.jobId) return;
@@ -110,18 +123,45 @@
 		step = 1;
 	}
 
-	async function analyze() {
-		if (!rootName.trim() || rootName.trim().length > 255) return;
-		busy = true; violations = [];
+	async function runAnalysis(inputs: { rootName: string; parentEntityId: string | null; files: File[]; fixtureResponse?: string }) {
+		if (busy) return;
+		busy = true; analyzing = true; violations = []; analysisError = [];
+		analysisStatusIndex = 0;
+		clearInterval(analysisStatusTimer);
+		analysisStatusTimer = setInterval(() => {
+			analysisStatusIndex = (analysisStatusIndex + 1) % analysisStatuses.length;
+		}, 5000);
 		try {
-			const response = await scanLocations.analyze(rootName.trim(), parentEntityId, fixtureResponse);
+			const response = inputs.files.length
+				? await scanLocations.analyzePhotos(inputs.rootName, inputs.parentEntityId, inputs.files)
+				: await scanLocations.analyze(inputs.rootName, inputs.parentEntityId, inputs.fixtureResponse ?? '');
 			jobId = response.job_id;
 			proposal = response.proposal;
 			scanLocationsStore.setJobId(response.job_id);
 			step = 3;
 			for (const warning of response.warnings) showToast(warning, 'warning');
-		} catch (error) { handleError(error, 'Analysis failed.'); }
-		finally { busy = false; }
+		} catch (error) {
+			if (error instanceof ApiError && error.status === 502) {
+				analysisError = extractViolations(error.data);
+				if (!analysisError.length) analysisError = [error.message || 'The photo analysis service could not complete this scan.'];
+			} else handleError(error, 'Analysis failed.');
+		} finally {
+			clearInterval(analysisStatusTimer);
+			analysisStatusTimer = undefined;
+			busy = false; analyzing = false;
+		}
+	}
+
+	async function analyze() {
+		const normalizedRootName = rootName.trim();
+		if (!normalizedRootName || normalizedRootName.length > 255 || (!photos.length && !fixtureExpanded)) return;
+		retryInputs = {
+			rootName: normalizedRootName,
+			parentEntityId,
+			files: photos.map((photo) => photo.file),
+			fixtureResponse: photos.length ? undefined : fixtureResponse,
+		};
+		await runAnalysis(retryInputs);
 	}
 
 	function editProposal(edited: ScanProposal) { proposal = edited; }
@@ -186,15 +226,25 @@
 		<Card padding="lg">
 			{#if step === 1}
 				<UploadStep bind:photos maxPhotos={10} />
-				<div class="mt-6"><Button full size="lg" disabled={photos.length === 0} onclick={() => (step = 2)}>Continue</Button></div>
-			{:else if step === 2}
-				<RootParentStep bind:rootName bind:parentEntityId />
-				<details class="mt-6 rounded-xl border border-neutral-700 bg-neutral-950/40 p-3">
-					<summary class="cursor-pointer font-medium text-neutral-300">Developer fixture</summary>
-					<p class="my-3 text-caption text-neutral-400">Live photo analysis arrives in M3. Edit this fixture to drive the M2 flow.</p>
+				<details class="mt-6 rounded-xl border border-neutral-700 bg-neutral-950/40 p-3" bind:open={fixtureExpanded}>
+					<summary class="cursor-pointer font-medium text-neutral-300">Developer fixture fallback</summary>
+					<p class="my-3 text-caption text-neutral-400">Fallback only: with no staged photos, expand and edit this fixture to continue using fixture analysis.</p>
 					<textarea bind:value={fixtureResponse} rows="14" spellcheck="false" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 font-mono text-caption text-neutral-300 outline-none focus:border-primary-500"></textarea>
 				</details>
-				<div class="mt-6 flex gap-3"><Button variant="secondary" full disabled={busy} onclick={() => (step = 1)}>Back</Button><Button full loading={busy} disabled={!rootName.trim() || rootName.length > 255} onclick={analyze}>Analyze</Button></div>
+				<div class="mt-6"><Button full size="lg" disabled={busy || (photos.length === 0 && !fixtureExpanded)} onclick={() => (step = 2)}>Continue</Button></div>
+			{:else if step === 2}
+				<RootParentStep bind:rootName bind:parentEntityId />
+				{#if analyzing}
+					<div class="mt-6 rounded-xl bg-neutral-950/60 p-6" aria-live="polite"><Loader message={analysisStatuses[analysisStatusIndex]} /></div>
+				{/if}
+				{#if analysisError.length}
+					<div class="mt-6 rounded-xl border border-error-700 bg-error-950/20 p-4" role="alert">
+						<p class="font-medium text-error-300">Photo analysis could not be completed.</p>
+						<ul class="mt-2 list-disc space-y-1 pl-5 text-body-sm text-error-200">{#each analysisError as detail}<li>{detail}</li>{/each}</ul>
+						<div class="mt-4"><Button variant="secondary" disabled={busy || !retryInputs} onclick={() => retryInputs && runAnalysis(retryInputs)}>Retry analysis</Button></div>
+					</div>
+				{/if}
+				<div class="mt-6 flex gap-3"><Button variant="secondary" full disabled={busy} onclick={() => (step = 1)}>Back</Button><Button full loading={busy} disabled={busy || !rootName.trim() || rootName.length > 255 || (!photos.length && !fixtureExpanded)} onclick={analyze}>Analyze</Button></div>
 			{:else if step === 3 && proposal}
 				<TreeEditor {proposal} onchange={editProposal} />
 				<div class="mt-6"><Button full size="lg" loading={busy} onclick={createDryRun}>Create dry run</Button></div>
