@@ -30,7 +30,12 @@ export const scanLocations = {
 		formData.append('root_name', rootName);
 		if (parentEntityId) formData.append('parent_entity_id', parentEntityId);
 		for (const photo of photos) formData.append('files', photo, photo.name);
-		return requestFormData<AnalyzeResponse>('/scan-locations/analyze-photos', formData);
+		// Live vision on a multi-photo batch legitimately takes minutes; outlast
+		// the proxy's own 300s budget rather than racing it.
+		return requestFormData<AnalyzeResponse>('/scan-locations/analyze-photos', formData, {
+			timeout: 480000,
+			errorMessage: 'Photo analysis failed',
+		});
 	},
 
 	getJob: (jobId: string) => request<JobResponse>(`/scan-locations/jobs/${jobId}`),
