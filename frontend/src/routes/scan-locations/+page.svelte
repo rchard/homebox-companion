@@ -144,7 +144,13 @@
 			if (error instanceof ApiError && error.status === 502) {
 				analysisError = extractViolations(error.data);
 				if (!analysisError.length) analysisError = [error.message || 'The photo analysis service could not complete this scan.'];
-			} else handleError(error, 'Analysis failed.');
+			} else if (error instanceof ApiError) {
+				handleError(error, 'Analysis failed.');
+			} else {
+				// Network-level failures (timeouts, connection drops) belong in the
+				// inline retry card, not a transient toast.
+				analysisError = [error instanceof Error ? error.message : 'Analysis failed.'];
+			}
 		} finally {
 			clearInterval(analysisStatusTimer);
 			analysisStatusTimer = undefined;
