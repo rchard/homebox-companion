@@ -2,7 +2,7 @@
  * Scan Locations API endpoints (see server/api/scan_locations.py).
  */
 
-import { request } from './client';
+import { request, requestFormData } from './client';
 import type {
 	AnalyzeResponse,
 	CommitOutcome,
@@ -23,6 +23,15 @@ export const scanLocations = {
 				fixture_response: fixtureResponse,
 			}),
 		}),
+
+	/** M3 live analyze: ordered photos are appended as files[] in pan order. */
+	analyzePhotos: (rootName: string, parentEntityId: string | null, photos: File[]) => {
+		const formData = new FormData();
+		formData.append('root_name', rootName);
+		if (parentEntityId) formData.append('parent_entity_id', parentEntityId);
+		for (const photo of photos) formData.append('files', photo, photo.name);
+		return requestFormData<AnalyzeResponse>('/scan-locations/analyze-photos', formData);
+	},
 
 	getJob: (jobId: string) => request<JobResponse>(`/scan-locations/jobs/${jobId}`),
 
