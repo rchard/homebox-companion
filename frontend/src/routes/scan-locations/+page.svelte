@@ -179,7 +179,7 @@
 			const updated = await scanLocations.updateProposal(jobId, proposal);
 			proposal = updated.proposal;
 			const response = await scanLocations.dryRun(jobId);
-			plan = response.plan; planSummary = response.summary; commitKey = null; step = 4;
+			plan = response; planSummary = response.summary; commitKey = null; step = 4;
 		} catch (error) { handleError(error, 'Could not create the dry run.'); }
 		finally { busy = false; }
 	}
