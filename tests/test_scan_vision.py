@@ -65,6 +65,20 @@ def decode_data_uri(uri: str) -> Image.Image:
     return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
 
 
+def test_system_prompt_distinguishes_identical_adjacent_rack_units() -> None:
+    prompt = " ".join(vision.SYSTEM_PROMPT.lower().split())
+    assert "different contents on same-model racks mean different units" in prompt
+    assert "same neighboring objects on both sides" in prompt
+    assert "split a continuous run of rack bays at each vertical upright pair" in prompt
+
+
+def test_system_prompt_treats_drawer_units_as_zero_shelf_units() -> None:
+    prompt = vision.SYSTEM_PROMPT.lower()
+    assert "shelf_count=0 and an empty shelves array" in prompt
+    assert 'mention "drawers" in their identity_anchors' in prompt
+    assert "never enumerate drawers as shelves" in prompt
+
+
 def test_prepare_frames_preserves_user_order() -> None:
     frames = vision.prepare_frames(
         [("second.png", image_bytes((0, 255, 0))), ("first.png", image_bytes((255, 0, 0)))]

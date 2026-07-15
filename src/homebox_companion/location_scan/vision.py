@@ -72,8 +72,16 @@ class ScanAnalysisError(Exception):
 SYSTEM_PROMPT = """Extract the physical storage structure from ordered, overlapping wall photos.
 Ground every claim in visible evidence and never infer hidden shelves.
 Adjacent frames overlap, so FIRST reconcile recurring units across frames using uprights, shelf edges,
-contents, and neighbors as identity anchors. THEN number unique units left-to-right and shelves
-bottom-to-top. Count physical storage levels only; exclude the floor, top cap, and loose boards.
+contents, and neighbors as identity anchors. Identical-looking shelving units are common because people
+often buy multiples of the same rack. Treat two sightings as the same unit only when overlap evidence
+agrees: the same neighboring objects on both sides and the same contents on the shared shelves.
+Different contents on same-model racks mean different units. Split a continuous run of rack bays at
+each vertical upright pair into separate units, counted left-to-right.
+Units whose storage is drawers, including tool chests, file cabinets, and dressers, are still units but
+must have shelf_count=0 and an empty shelves array. Mention "drawers" in their identity_anchors and
+never enumerate drawers as shelves.
+THEN number unique units left-to-right and shelves bottom-to-top. Count physical storage levels only;
+exclude the floor, top cap, and loose boards.
 Set needs_review and add a review reason for occlusion, conflicting counts, uncertain unit boundaries,
 or weak identity matches."""
 
