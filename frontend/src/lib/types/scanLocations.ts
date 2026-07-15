@@ -122,8 +122,8 @@ export interface JobResponse {
 	plan: ResolvedPlan | null;
 }
 
-export interface DryRunResponse {
-	plan: ResolvedPlan;
+/** Flat: the backend's DryRunResponse extends ResolvedPlan with a summary. */
+export interface DryRunResponse extends ResolvedPlan {
 	summary: string;
 }
 
