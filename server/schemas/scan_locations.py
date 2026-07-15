@@ -23,6 +23,13 @@ class AnalyzeResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class AnalyzePhotosForm(BaseModel):
+    """Documented multipart fields for the live photo-analysis endpoint."""
+
+    root_name: str = Field(min_length=1)
+    parent_entity_id: str | None = None
+
+
 class JobResponse(BaseModel):
     job_id: str
     state: ScanJobState
@@ -46,6 +53,7 @@ class ResumeRequest(BaseModel):
 __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
+    "AnalyzePhotosForm",
     "CommitOutcome",
     "CommitRequest",
     "DryRunResponse",
