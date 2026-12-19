@@ -21,6 +21,18 @@ AI-powered companion for [Homebox](https://github.com/sysadminsmedia/homebox) in
 Take a photo of your stuff, and let AI identify and catalog items directly into your Homebox instance. Perfect for quickly inventorying a room, shelf, or collection.
 Use the **AI Chat** to manage your inventory, find locations, or update details just by asking.
 
+### Scan Locations in this fork
+
+Choose **Scan shelves to create locations** from the location picker, or open
+`/scan-locations`. Arrange up to ten overlapping photos from left to right,
+name the area and choose an optional parent. Review the proposed units and
+shelves, then check the plan before confirming. Only confirmation writes
+locations to Homebox.
+
+Use the [scanner deployment](deploy/README.md) to build this branch alongside
+the stock Companion. The upstream image in the root Compose example does
+not include Scan Locations.
+
 ## 🔄 How It Works
 
 ```mermaid

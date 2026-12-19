@@ -1,0 +1,26 @@
+services:
+  homebox-companion-scan:
+    image: homebox-companion-scan:${HBC_SCAN_TAG:-local}
+    build:
+      context: ..
+    container_name: homebox-companion-scan
+    restart: unless-stopped
+    environment:
+      HBC_HOMEBOX_URL: ${HBC_HOMEBOX_URL:-http://homebox:7745}
+      HBC_LLM_MODEL: ${HBC_LLM_MODEL:-gpt-5-mini}
+      HBC_LLM_API_KEY: ${HBC_LLM_API_KEY:?Set HBC_LLM_API_KEY in deploy/.env}
+      HBC_LLM_API_BASE: ${HBC_LLM_API_BASE:-}
+      HBC_LLM_ALLOW_UNSAFE_MODELS: ${HBC_LLM_ALLOW_UNSAFE_MODELS:-false}
+      HBC_LLM_TIMEOUT: ${HBC_LLM_TIMEOUT:-420}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8092:8000"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - homebox_default
+
+networks:
+  homebox_default:
+    external: true

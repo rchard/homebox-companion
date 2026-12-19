@@ -32,6 +32,7 @@ logs/
 
 # Local configuration, user data and manual QA artifacts
 data/
+deploy/
 config/
 ux-review-screenshots/
 
