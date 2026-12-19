@@ -67,12 +67,7 @@ export interface ResolvedPlan {
 }
 
 export type ScanJobState =
-	| 'draft'
-	| 'reviewed'
-	| 'committing'
-	| 'done'
-	| 'failed_resumable'
-	| 'abandoned';
+	'draft' | 'reviewed' | 'committing' | 'done' | 'failed_resumable' | 'abandoned';
 
 export type ConflictKind = 'name_exists' | 'unjournaled_match' | 'parent_missing' | 'tree_drift';
 

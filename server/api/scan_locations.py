@@ -110,9 +110,7 @@ async def get_job(job_id: str, owner: Owner, store: Store) -> JobResponse:
 
 
 @router.put("/jobs/{job_id}/proposal", response_model=JobResponse)
-async def update_proposal(
-    job_id: str, data: ScanProposal, owner: Owner, store: Store
-) -> JobResponse:
+async def update_proposal(job_id: str, data: ScanProposal, owner: Owner, store: Store) -> JobResponse:
     violations = validate_proposal(data)
     if violations:
         raise HTTPException(status_code=422, detail={"violations": violations})

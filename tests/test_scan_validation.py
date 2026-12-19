@@ -1,6 +1,7 @@
 """Tests for Scan Locations proposal parsing and validation."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -13,7 +14,7 @@ from homebox_companion.location_scan.validation import (
 )
 
 
-def proposal_data() -> dict[str, object]:
+def proposal_data() -> dict[str, Any]:
     return {
         "root": "Model root",
         "units": [
@@ -69,6 +70,7 @@ def test_valid_full_round_trip_preserves_evidence_and_contract_values() -> None:
 
 def test_schema_is_strict_and_does_not_request_node_ids() -> None:
     response_schema = PROPOSAL_JSON_SCHEMA["json_schema"]
+    assert isinstance(response_schema, dict)
     assert response_schema["strict"] is True
     unit_schema = response_schema["schema"]["properties"]["units"]["items"]
     assert unit_schema["additionalProperties"] is False

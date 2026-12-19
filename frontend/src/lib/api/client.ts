@@ -707,7 +707,11 @@ export async function requestFormData<T>(
 		} catch {
 			errorData = text;
 		}
-		promoteConfiguredKeyFailure(response.status, errorData, errorMessage);
+		// The location scanner reports vision provider failures as 502. Keep the
+		// current Homebox session so the user can retry the same photos.
+		if (endpoint !== '/scan-locations/analyze-photos' || response.status !== 502) {
+			promoteConfiguredKeyFailure(response.status, errorData, errorMessage);
+		}
 		throw new ApiError(
 			response.status,
 			typeof errorData === 'object' && errorData !== null && 'detail' in errorData

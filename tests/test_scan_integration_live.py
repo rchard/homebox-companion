@@ -87,7 +87,8 @@ async def registered_client() -> tuple[HomeboxClient, str]:
 def flatten(tree: list[dict], parent_id: str | None = None) -> list[dict]:
     result = []
     for source in tree:
-        entity = {**source, "parentId": source.get("parentId") or parent_id}
+        entity = source.copy()
+        entity["parentId"] = source.get("parentId") or parent_id
         children = entity.pop("children", [])
         result.append(entity)
         result.extend(flatten(children, entity["id"]))
@@ -114,7 +115,9 @@ async def test_live_full_flow_and_independent_tree_readback(tmp_path):
         assert by_id[results["u1"]]["parentId"] == results["root"]
         assert by_id[results["u2"]]["parentId"] == results["root"]
         assert by_id[results["u1s1"]]["parentId"] == results["u1"]
-        shelf = await client.get_location(token, results["u2s3"])
+        shelf_id = results["u2s3"]
+        assert shelf_id is not None
+        shelf = await client.get_location(token, shelf_id)
         assert shelf["description"].strip()
     finally:
         await client.aclose()
@@ -131,9 +134,7 @@ class FailUnitOnceClient:
     async def get_location(self, token: str, location_id: str) -> dict:
         return await self.client.get_location(token, location_id)
 
-    async def create_location(
-        self, token: str, name: str, description: str, parent_id: str | None
-    ) -> dict:
+    async def create_location(self, token: str, name: str, description: str, parent_id: str | None) -> dict:
         if name == "ShelfStor1" and not self.failed:
             self.failed = True
             raise RuntimeError("simulated interruption after root")

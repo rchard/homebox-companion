@@ -7,10 +7,12 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from homebox_companion.location_scan.models import (
+    Confidence,
     Observation,
     ScanProposal,
     ScanShelf,
     ScanUnit,
+    ShelfVisibility,
 )
 
 PROPOSAL_JSON_SCHEMA: dict[str, object] = {
@@ -176,8 +178,8 @@ def parse_llm_proposal(raw: str, root_name: str, parent_entity_id: str | None) -
                 number=shelf_index,
                 label=shelf.label,
                 evidence_frames=shelf.evidence_frames,
-                visibility=shelf.visibility,
-                confidence=shelf.confidence,
+                visibility=ShelfVisibility(shelf.visibility),
+                confidence=Confidence(shelf.confidence),
             )
             for shelf_index, shelf in enumerate(source_unit.shelves, start=1)
         ]

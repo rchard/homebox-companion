@@ -59,7 +59,7 @@ class FakeClient:
         return [{"id": "owner-a"}]
 
     async def get_location_tree(self, token: str) -> list[dict]:
-        copies = {key: {**value, "children": []} for key, value in self.entities.items()}
+        copies: dict[str, dict] = {key: {**value, "children": []} for key, value in self.entities.items()}
         roots = []
         for entity in copies.values():
             parent = entity.get("parentId")
@@ -72,9 +72,7 @@ class FakeClient:
     async def get_location(self, token: str, location_id: str) -> dict:
         return deepcopy(self.entities[location_id])
 
-    async def create_location(
-        self, token: str, name: str, description: str, parent_id: str | None
-    ) -> dict:
+    async def create_location(self, token: str, name: str, description: str, parent_id: str | None) -> dict:
         self.counter += 1
         entity = {
             "id": f"location-{self.counter}",

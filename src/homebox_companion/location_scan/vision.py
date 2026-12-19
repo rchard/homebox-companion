@@ -103,9 +103,7 @@ def prepare_frames(raw_images: list[tuple[str, bytes]]) -> list[str]:
 
 
 def _user_prompt(raw_images: list[tuple[str, bytes]], root_name: str) -> str:
-    labels = "\n".join(
-        f"- frame_{index:03d}: {filename}" for index, (filename, _contents) in enumerate(raw_images, 1)
-    )
+    labels = "\n".join(f"- frame_{index:03d}: {filename}" for index, (filename, _contents) in enumerate(raw_images, 1))
     return (
         f"Build a scan proposal for root {root_name!r}. Images are attached in exactly this order; "
         "use these frame IDs in observations and evidence_frames:\n"

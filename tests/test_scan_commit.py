@@ -69,7 +69,7 @@ class FakeClient:
 
     async def get_location_tree(self, token: str) -> list[dict]:
         roots: list[dict] = []
-        copies = {key: {**value, "children": []} for key, value in self.entities.items()}
+        copies: dict[str, dict] = {key: {**value, "children": []} for key, value in self.entities.items()}
         for entity in copies.values():
             parent = entity.get("parentId")
             if parent and parent in copies:

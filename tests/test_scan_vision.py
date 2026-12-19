@@ -80,9 +80,7 @@ def test_system_prompt_treats_drawer_units_as_zero_shelf_units() -> None:
 
 
 def test_prepare_frames_preserves_user_order() -> None:
-    frames = vision.prepare_frames(
-        [("second.png", image_bytes((0, 255, 0))), ("first.png", image_bytes((255, 0, 0)))]
-    )
+    frames = vision.prepare_frames([("second.png", image_bytes((0, 255, 0))), ("first.png", image_bytes((255, 0, 0)))])
     assert len(frames) == 2
     green = cast(tuple[int, int, int], decode_data_uri(frames[0]).convert("RGB").getpixel((0, 0)))
     red = cast(tuple[int, int, int], decode_data_uri(frames[1]).convert("RGB").getpixel((0, 0)))
@@ -108,9 +106,7 @@ async def test_analyze_photos_happy_path_normalizes_node_ids(monkeypatch) -> Non
         return llm_proposal()
 
     monkeypatch.setattr(vision, "vision_completion", fake_completion)
-    proposal, warnings = await vision.analyze_photos(
-        [("wall.jpg", image_bytes())], "Garage", "parent-1"
-    )
+    proposal, warnings = await vision.analyze_photos([("wall.jpg", image_bytes())], "Garage", "parent-1")
     assert proposal.root_name == "Garage"
     assert proposal.parent_entity_id == "parent-1"
     assert proposal.units[0].node_id == "u1"
@@ -128,9 +124,7 @@ async def test_frame_labels_are_assigned_by_position_in_prompt(monkeypatch) -> N
         return llm_proposal()
 
     monkeypatch.setattr(vision, "vision_completion", fake_completion)
-    await vision.analyze_photos(
-        [("z.jpg", image_bytes()), ("a.jpg", image_bytes())], "Garage", None
-    )
+    await vision.analyze_photos([("z.jpg", image_bytes()), ("a.jpg", image_bytes())], "Garage", None)
     assert "frame_001: z.jpg" in prompts[0]
     assert "frame_002: a.jpg" in prompts[0]
 
@@ -195,9 +189,7 @@ async def api_client(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_scan_store] = fake_store
     app.dependency_overrides[get_scan_owner] = fake_owner
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
-    ) as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         yield client, store, monkeypatch
 
 
@@ -236,9 +228,7 @@ async def test_endpoint_preserves_multipart_order_and_creates_job(api_client) ->
 async def test_endpoint_rejects_more_than_ten_files(api_client) -> None:
     client, _store, _monkeypatch = api_client
     files = [("files", (f"{index}.jpg", b"x", "image/jpeg")) for index in range(11)]
-    response = await client.post(
-        "/scan-locations/analyze-photos", data={"root_name": "Garage"}, files=files
-    )
+    response = await client.post("/scan-locations/analyze-photos", data={"root_name": "Garage"}, files=files)
     assert response.status_code == 422
 
 

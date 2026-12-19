@@ -34,9 +34,7 @@ class AsyncScanJobStore:
     async def get_job(self, job_id: str, owner: str) -> ScanJob:
         return self.store.get_job(job_id, owner)
 
-    async def begin_commit(
-        self, job_id: str, owner: str, revision: str, idempotency_key: str
-    ) -> ScanJob:
+    async def begin_commit(self, job_id: str, owner: str, revision: str, idempotency_key: str) -> ScanJob:
         job = self.store.get_job(job_id, owner)
         if job.plan is None or job.plan.revision != revision:
             raise StaleRevisionError("The reviewed plan revision is stale")
@@ -47,9 +45,7 @@ class AsyncScanJobStore:
     async def append_journal(self, job_id: str, owner: str, entry: JournalEntry) -> None:
         self.store.append_journal(job_id, owner, entry)
 
-    async def set_state(
-        self, job_id: str, owner: str, state: ScanJobState, error: str | None = None
-    ) -> None:
+    async def set_state(self, job_id: str, owner: str, state: ScanJobState, error: str | None = None) -> None:
         current = self.store.get_job(job_id, owner)
         if current.state is state:
             return
