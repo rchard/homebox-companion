@@ -6,8 +6,12 @@ from copy import deepcopy
 import httpx
 import pytest
 import pytest_asyncio
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from pydantic import SecretStr
 
+from homebox_companion import HomeboxClient, HomeboxGateway
+from homebox_companion.core.config import Settings
+from homebox_companion.homebox.auth import HomeboxAccess, HomeboxAuthKind
 from homebox_companion.location_scan.store import ScanJobStore
 from server.api.scan_locations import router
 from server.dependencies import get_client
@@ -224,3 +228,82 @@ async def test_get_job_returns_persisted_plan(api):
     assert job.status_code == 200
     assert job.json()["state"] == "reviewed"
     assert job.json()["plan"]["revision"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("memberships", "group", "expected"),
+    [
+        (["a", "b"], "b", "user:b"),
+        (["a"], None, "user:a"),
+        (["a"], "b", None),
+        (["a", "b"], None, None),
+        ([], None, None),
+    ],
+)
+async def test_scan_owner_requires_an_unambiguous_authorized_group(memberships, group, expected):
+    def upstream(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/groups/all"
+        return httpx.Response(200, json=[{"id": member} for member in memberships])
+
+    access = HomeboxAccess(SecretStr("token"), HomeboxAuthKind.LEGACY, "user", group)
+    async with HomeboxClient(base_url="http://homebox.test", transport=httpx.MockTransport(upstream)) as client:
+        gateway = HomeboxGateway(client, access)
+        if expected is None:
+            with pytest.raises(HTTPException) as exc:
+                await get_scan_owner(gateway)
+            assert exc.value.status_code == 403
+        else:
+            assert await get_scan_owner(gateway) == expected
+
+
+@pytest.mark.asyncio
+async def test_switching_accounts_isolates_jobs_and_location_type_cache(tmp_path):
+    trees: dict[str, list[dict]] = {"a": [], "b": []}
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        account = request.headers["Authorization"].removeprefix("Bearer ")
+        path = request.url.path
+        if path == "/users/self":
+            return httpx.Response(200, json={"id": f"user-{account}", "defaultGroupId": "shared"})
+        if path == "/groups/all":
+            return httpx.Response(200, json=[{"id": "other"}, {"id": "shared"}])
+        assert request.headers["X-Tenant"] == "shared"
+        if path == "/entity-types":
+            return httpx.Response(200, json=[{"id": f"type-{account}", "isLocation": True}])
+        if path == "/entities/tree":
+            return httpx.Response(200, json=trees[account])
+        assert request.method == "POST" and path == "/entities"
+        entity = json.loads(request.content)
+        if entity["entityTypeId"] != f"type-{account}":
+            return httpx.Response(404, json={"message": "Unknown entity type"})
+        entity["id"] = f"{account}-{len(trees[account])}"
+        trees[account].append(entity)
+        return httpx.Response(201, json=entity)
+
+    app = FastAPI()
+    app.include_router(router, prefix="/scan-locations")
+    app.state.settings = Settings(_env_file=None, homebox_api_key=None)
+    app.state.homebox_identities = {}
+    store = ScanJobStore(tmp_path / "jobs")
+    app.dependency_overrides[get_scan_store] = lambda: store
+    async with (
+        HomeboxClient(base_url="http://homebox.test", transport=httpx.MockTransport(upstream)) as shared,
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://companion.test") as client,
+    ):
+        app.state.homebox_client = shared
+        for account in ("a", "b"):
+            client.headers["Authorization"] = f"Bearer {account}"
+            created = await analyze(client)
+            job = f"/scan-locations/jobs/{created['job_id']}"
+            assert (await client.get(job, headers={"X-Group-Id": "other"})).status_code == 403
+            other = "b" if account == "a" else "a"
+            assert (await client.get(job, headers={"Authorization": f"Bearer {other}"})).status_code == 403
+            plan = await client.post(f"{job}/dry-run")
+            assert plan.status_code == 200
+            outcome = await client.post(
+                f"{job}/commit", json={"revision": plan.json()["revision"], "idempotency_key": account}
+            )
+            assert outcome.status_code == 200
+            assert outcome.json()["verified_by_readback"] is True
+            assert len(trees[account]) == 4

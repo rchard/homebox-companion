@@ -348,7 +348,7 @@
 
 	function requestResume() {
 		conflicts = outcome?.conflicts ?? [];
-		if (!conflicts.length) showToast('There are no unresolved conflicts to resume.', 'info');
+		if (!conflicts.length && outcome?.state === 'failed_resumable') void resume([]);
 	}
 
 	async function resume(resolutions: ConflictResolution[]) {

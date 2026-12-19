@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 
-from homebox_companion import HomeboxClient
+from homebox_companion import HomeboxGateway
 from homebox_companion.core.persistent_settings import DATA_DIR
 from homebox_companion.location_scan.commit import CommitEngine, StaleRevisionError
 from homebox_companion.location_scan.models import (
@@ -17,7 +17,7 @@ from homebox_companion.location_scan.models import (
 )
 from homebox_companion.location_scan.store import ScanJobStore
 
-from ..dependencies import get_client, get_token
+from ..dependencies import get_gateway, get_verified_gateway
 
 _STORE = ScanJobStore(DATA_DIR / "scan_jobs")
 
@@ -67,23 +67,23 @@ def get_scan_store() -> ScanJobStore:
 
 
 async def get_scan_owner(
-    token: Annotated[str, Depends(get_token)],
-    client: Annotated[HomeboxClient, Depends(get_client)],
+    gateway: Annotated[HomeboxGateway, Depends(get_verified_gateway)],
 ) -> str:
-    """Return the primary group ID as owner identity.
-
-    Homebox tokens can refresh, while a user's group membership ID remains stable.
-    Sorting makes the choice deterministic if an account belongs to several groups.
-    """
-    groups = await client.list_groups(token)
-    group_ids = sorted(str(group["id"]) for group in groups if group.get("id"))
-    if not group_ids:
-        raise HTTPException(status_code=403, detail="Authenticated account has no Homebox group")
-    return group_ids[0]
+    """Keep jobs with the verified user and active collection across token refreshes."""
+    groups = await gateway.list_groups()
+    group_ids = {str(group["id"]) for group in groups if group.get("id")}
+    group_id = gateway.access.group_id
+    if not group_id and len(group_ids) == 1:
+        group_id = next(iter(group_ids))
+    if not group_id or group_id not in group_ids:
+        raise HTTPException(status_code=403, detail="Select a Homebox collection you belong to")
+    return f"{gateway.access.identity_scope}:{group_id}"
 
 
 async def get_commit_engine(
-    client: Annotated[HomeboxClient, Depends(get_client)],
+    gateway: Annotated[HomeboxGateway, Depends(get_gateway)],
     store: Annotated[ScanJobStore, Depends(get_scan_store)],
 ) -> CommitEngine:
-    return CommitEngine(client, AsyncScanJobStore(store))
+    # CommitEngine passes the token explicitly. Retain the gateway's scoped
+    # transport so location type IDs are never reused across accounts.
+    return CommitEngine(gateway.transport_client, AsyncScanJobStore(store))

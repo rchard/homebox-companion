@@ -41,4 +41,22 @@ test('scans locations from a photo and retries a vision error without disconnect
 	await page.getByRole('button', { name: 'Add storage unit' }).click();
 	await expect(page.getByLabel('Unit name')).toHaveValue('ShelfStor1');
 	expect(attempts).toBe(2);
+
+	const job = '/api/scan-locations/jobs/job';
+	api.on('PUT', `${job}/proposal`, (request) => json({ proposal: request.postDataJSON() }));
+	api.on('POST', `${job}/dry-run`, () =>
+		json({ nodes: [], warnings: [], revision: 'one', summary: 'Create locations' })
+	);
+	api.on('POST', `${job}/commit`, () =>
+		json({ state: 'failed_resumable', results: [], conflicts: [], error: 'Write interrupted' })
+	);
+	api.on('POST', `${job}/resume`, (request) => {
+		expect(request.postDataJSON()).toEqual({ resolutions: [] });
+		return json({ state: 'done', results: [], conflicts: [], verified_by_readback: true });
+	});
+	await page.getByRole('button', { name: 'Create dry run' }).click();
+	await page.getByRole('button', { name: 'Confirm and create locations' }).click();
+	await expect(page.getByText('Write interrupted')).toBeVisible();
+	await page.getByRole('button', { name: 'Resolve & resume' }).click();
+	await expect(page.getByText('Locations created')).toBeVisible();
 });
